@@ -1,61 +1,61 @@
-<div align="center">
+# Credit Risk Prediction — Member 2: EDA & Data Preprocessing Pipeline
 
-# 🏦 Credit Risk Assessment Using Dimensional Data Warehousing & Supervised Machine Learning
-
-**An End-to-End Enterprise Data Warehousing (ETL/OLAP) and Leak-Free Classification System for Loan Default Prediction**
-
-[![Course](https://img.shields.io/badge/Course-Data_Mining-1f4e78?style=for-the-badge)]()
-[![Database](https://img.shields.io/badge/DWH-Microsoft_SQL_Server-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)]()
-[![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)]()
-[![Dataset](https://img.shields.io/badge/Dataset-Kaggle_Credit_Risk_(32.5k)-20BEFF?style=for-the-badge&logo=kaggle&logoColor=white)]()
-[![Documentation](https://img.shields.io/badge/Format-IEEE_Conference_Standard-00629B?style=for-the-badge&logo=ieee&logoColor=white)]()
-
-</div>
+## 📋 Overview
+This module covers **Phase 1 through Phase 4** of the Credit Risk Prediction pipeline. The objective of this stage is to extract data from the Star Schema Data Warehouse (with a local CSV fallback), perform comprehensive Exploratory Data Analysis (EDA), prevent data leakage, engineer domain-specific financial features, and prepare clean, scaled, and balanced datasets ready for machine learning modeling (**Member 3**).
 
 ---
 
-## 📑 Table of Contents
-1. [Executive Summary & Problem Definition](#-1-executive-summary--problem-definition)
-2. [End-to-End System Architecture](#-2-end-to-end-system-architecture)
-3. [Course Guidelines & Grading Rubric Alignment](#-3-course-guidelines--grading-rubric-alignment)
-4. [Team Architecture & Role Ownership](#-4-team-architecture--role-ownership)
-5. [Repository Structure & Artifact Inventory](#-5-repository-structure--artifact-inventory)
-6. [Dataset Profiling & Exploratory Data Audit](#-6-dataset-profiling--exploratory-data-audit)
-7. [Data Warehouse & ETL Engineering (DWH)](#-7-data-warehouse--etl-engineering-dwh)
-8. [Leak-Free Preprocessing & Feature Engineering Pipeline](#-8-leak-free-preprocessing--feature-engineering-pipeline)
-9. [Supervised Modeling, Hyperparameter Tuning & Evaluation](#-9-supervised-modeling-hyperparameter-tuning--evaluation)
-10. [Experimental Results & Literature Benchmarking](#-10-experimental-results--literature-benchmarking)
-11. [IEEE Research Paper & Defense Deck Blueprint](#-11-ieee-research-paper--defense-deck-blueprint)
-12. [Installation, Reproduction & Execution Guide](#-12-installation-reproduction--execution-guide)
-13. [Submission Governance & Final Checklist](#-13-submission-governance--final-checklist)
+## 🛠️ Pipeline Architecture & Workflow
+
+### Phase 1: Data Extraction
+* **Primary Source:** Connects to the SQL Server Star Schema Data Warehouse (`credit_risk_dwh`) by joining `FACT_LOAN` with `DIM_BORROWER`, `DIM_CREDIT_HISTORY`, `DIM_LOAN_INTENT`, and `DIM_LOAN_GRADE`.
+* **Fallback Mechanism:** Automatically loads the raw `credit_risk_dataset.csv` file if the SQL Server connection is unavailable, ensuring uninterrupted execution across environments.
+
+### Phase 2: Exploratory Data Analysis (EDA)
+Statistical diagnostics and visualizations revealed three critical data challenges:
+1. **Domain Anomalies:** Impossible values such as `person_age = 144` and `person_emp_length = 123` years.
+2. **Extreme Skewness & Outliers:** Severe right-skewness in financial variables (e.g., `person_income` reaching $6M with skewness $> 32$).
+3. **Class Imbalance:** The target variable (`loan_status`) is imbalanced, with defaults (`1`) accounting for **~21.9%** and non-defaults (`0`) accounting for **~78.1%**.
+
+### Phase 3: Leakage-Free Preprocessing & Feature Engineering
+To strictly prevent **Data Leakage**, the dataset was split into **Train (80%)** and **Test (20%)** using stratified sampling *prior* to any imputation, scaling, or resampling.
+
+* **Anomaly Filtering:** Converted ages $> 100$ and employment lengths $> 60$ to `NaN` inside a custom transformer.
+* **Feature Engineering:** Created 3 financial ratios to capture borrower repayment capacity:
+  * `emp_to_age_ratio`: Employment stability relative to borrower age.
+  * `loan_to_income_ratio`: Requested loan burden relative to annual income.
+  * `interest_burden`: Estimated annual interest cost relative to income.
+* **Numerical Pipeline:**
+  * `SimpleImputer(strategy='median')` to handle missing values without outlier distortion.
+  * `PowerTransformer(method='yeo-johnson')` to normalize heavy skewness.
+  * `RobustScaler()` to scale features using interquartile ranges (IQR), neutralizing extreme outliers.
+* **Categorical Pipeline:**
+  * `SimpleImputer(strategy='most_frequent')` followed by `OneHotEncoder(handle_unknown='ignore')`.
+* **Class Imbalance Handling:** Applied **SMOTE** strictly to the processed training set (`X_train_proc`) to achieve a **50% / 50%** class balance, leaving the test set untouched.
 
 ---
 
-## 🎯 1. Executive Summary & Problem Definition
+## 📦 Handoff Guide for Member 3 (Modeling & Evaluation)
 
-### 1.1 Business & Financial Context
-Credit risk assessment is a core analytical function in retail banking, fintech lending, and microfinance institutions. Every loan application presents an asymmetric financial trade-off:
-* **False Negative Risk (Type II Error — Approving a Defaulter):** Results in direct principal write-offs, collection overhead, and capital reserve penalties.
-* **False Positive Risk (Type I Error — Rejecting a Creditworthy Applicant):** Results in lost interest margin and customer attrition.
+Running the notebook outputs the following ready-to-use variables in **Phase 4**:
 
-Traditional heuristic scorecards struggle to scale across tens of thousands of heterogeneous borrower profiles and fail to capture non-linear interactions among debt-to-income burdens, credit bureau default histories, and risk-priced interest rates.
+| Variable | Description | Intended Use |
+| :--- | :--- | :--- |
+| `X_train_smote`, `y_train_smote` | Scaled, encoded, and SMOTE-balanced training set (50/50 split) | Models sensitive to class imbalance (e.g., **Logistic Regression**) |
+| `X_train_proc`, `y_train` | Scaled and encoded training set preserving original class distribution | Tree-based models (e.g., **Decision Trees, XGBoost/GBDT**) with `class_weight='balanced'` |
+| `X_test_proc`, `y_test` | Untouched, scaled, and encoded test set (~22% default rate) | Final evaluation and benchmarking across all models |
+| `preprocessor` | Fitted `ColumnTransformer` pipeline object | Feature name extraction (`get_feature_names_out()`) & model deployment |
 
-### 1.2 Technical Objective & Two-Tier Architecture
-This project delivers an auditable, end-to-end Data Mining pipeline structured into two integrated engineering tiers:
-1. **Tier 1 — Enterprise Data Warehousing & OLAP (`credit_risk_dwh`):** Extracting raw credit records, resolving structural duplicates and missing values, and loading them into a normalized **5-table Star Schema** in **Microsoft SQL Server** with verified surrogate-key referential integrity.
-2. **Tier 2 — Leak-Free Supervised Classification:** Designing a strictly leakage-free preprocessing and feature engineering pipeline in Python to classify loan outcomes (`loan_status = 0` for **Non-Default** vs. `loan_status = 1` for **Default**), benchmarking linear, tree-based, and gradient-boosted ensembles against published literature baselines.
+### ⚠️ Guidelines for Modeling
+1. **No Redundant Preprocessing:** Do not re-apply scaling, encoding, or SMOTE—all arrays are ready to pass directly into `model.fit()`.
+2. **Evaluation Metrics:** Because the test set reflects real-world class imbalance, prioritize **F1-Score (Class 1)**, **ROC-AUC**, **PR-AUC**, and the **Confusion Matrix** over raw Accuracy.
 
 ---
 
-## 🔄 2. End-to-End System Architecture
-
-```text
-┌──────────────────────┐    ┌──────────────────────┐    ┌──────────────────────┐    ┌──────────────────────┐    ┌──────────────────────┐
-│  1. DATA EXTRACTION  │    │ 2. DWH & STAR SCHEMA │    │ 3. LEAK-FREE PREP    │    │  4. MODEL TRAINING   │    │ 5. EVAL & IEEE PAPER │
-│  Hamza Taher (M1)    │───►│ Hamza Taher (M1)     │───►│ Mostafa Ismael (M2)  │───►│ Youssef Mohie (M3)   │───►│ Raneem Khaled (M4)   │
-├──────────────────────┤    ├──────────────────────┤    ├──────────────────────┤    ├──────────────────────┤    ├──────────────────────┤
-│ • Kaggle API         │    │ • Drop 165 Duplicates│    │ • Stratified 80/20   │    │ • Logistic Regression│    │ • Acc, Prec, Recall  │
-│ • laotse/credit-risk │    │ • Median Imputation  │    │ • Cap Age/Emp Anom.  │    │ • Decision Tree      │    │ • F1-Score & ROC-AUC │
-│ • 32,581 Raw Rows    │    │ • 4 Dimension Tables │    │ • Log1p + Scaling    │    │ • XGBoost / LightGBM │    │ • Literature Compare │
-│ • 12 Attributes      │    │ • 32,416 Fact Rows   │    │ • SMOTE (Train Only) │    │ • Stratified K-Fold  │    │ • IEEE Paper & Deck  │
-└──────────────────────┘    └──────────────────────┘    └──────────────────────┘    └──────────────────────┘    └──────────────────────┘
+## 🚀 How to Run
+1. Place `credit_risk_dataset.csv` in the same directory as the notebook (required if SQL Server is offline).
+2. Ensure required libraries are installed:
+   ```bash
+   pip install pandas numpy scikit-learn imbalanced-learn sqlalchemy pyodbc matplotlib seaborn scipy
+   ```
+3. Run all cells in order (`Run All`) to generate the Phase 4 handoff arrays and verification summary.
